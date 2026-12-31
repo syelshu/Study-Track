@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATPL 学习进度追踪器</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#07111f',
+              900: '#0b192c',
+              800: '#112540',
+              700: '#1a365d',
+              600: '#244b7a',
+            },
+            skyaccent: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .cockpit-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Remove number input arrows */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-200 selection:text-navy-900">
+
+  <!-- 顶部航空仪表盘导航栏 -->
+  <header class="bg-navy-900 text-white shadow-lg border-b border-navy-700/80 cockpit-grid-bg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <!-- 标题区域 -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 flex items-center justify-center shadow-md shadow-sky-900/40 shrink-0">
+            <i data-lucide="plane-takeoff" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+              Flight Deck
+            </h1>
+          </div>
+        </div>
+
+        <!-- 数据管理操作按钮 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-open-log" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-700 text-sky-200 border border-navy-600/80 transition active:scale-95">
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+            学习日志
+          </button>
+          <button id="btn-export" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-700 text-slate-200 border border-navy-600/80 transition active:scale-95">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            导出备份 (JSON)
+          </button>
+          <label for="input-import" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition active:scale-95">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            导入恢复 (JSON)
+            <input id="input-import" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- 顶部总览仪表盘卡片 -->
+    <section id="overview-cards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- 动态渲染 4 门科目独立统计卡片 -->
+    </section>
+
+    <!-- 科目切换标签页 + 各科目独立进度条 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4">
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div id="subject-tabs" class="flex flex-wrap items-center gap-2">
+            <!-- 动态渲染 -->
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-expand-all" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+              <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+              全部展开
+            </button>
+            <button id="btn-collapse-all" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+              <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i>
+              全部折叠
+            </button>
+          </div>
+        </div>
+
+        <!-- 快捷筛选与搜索栏 -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-slate-100">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="搜索考纲编号或英文名称，例如 081-01、Stall、Hydraulics、Altimetry..."
+              class="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition"
+            />
+            <button id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-medium text-slate-500 hidden sm:inline">学习状态：</span>
+            <select
+              id="filter-study"
+              class="py-2 pl-3 pr-8 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 text-slate-700 font-medium"
+            >
+              <option value="all">全部状态</option>
+              <option value="not_started">未开始</option>
+              <option value="in_progress">进行中</option>
+              <option value="completed">已完成</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 考纲列表主体 -->
+    <section id="syllabus-container" class="space-y-4">
+      <!-- 动态渲染 -->
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center text-xs text-slate-400">
+    数据自动保存于本地浏览器 (localStorage) · 建议定期使用右上角「导出备份」保存 JSON 文件
+  </footer>
+
+  <!-- 弹窗 1：记录今日做题 -->
+  <div id="practice-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-950/60 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden fade-in">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-sky-400"></i>
+            记录做题进度
+          </h3>
+          <p id="pm-unit-name" class="text-xs text-sky-200/90 mt-1 truncate max-w-[320px]"></p>
+        </div>
+        <button id="pm-close" class="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <!-- 当前进度摘要 -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between text-xs">
+          <span class="text-slate-500">当前已做 / 最大题量</span>
+          <span id="pm-current-stats" class="font-bold text-navy-900">0 / 0 (0%)</span>
+        </div>
+
+        <!-- 录入模式切换 -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="pm-mode-add" class="py-1.5 text-xs font-semibold rounded-lg bg-white text-navy-900 shadow-sm transition">
+            新增做题数 (+)
+          </button>
+          <button type="button" id="pm-mode-total" class="py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-navy-900 transition">
+            修改累计总题数
+          </button>
+        </div>
+
+        <form id="pm-form" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">日期</label>
+            <input id="pm-date" type="date" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          </div>
+          <div>
+            <label id="pm-count-label" class="block text-xs font-semibold text-slate-700 mb-1.5">本次新增题数</label>
+            <input id="pm-count" type="number" min="0" step="1" required placeholder="例如：25" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+            <p id="pm-helper" class="text-[11px] text-slate-400 mt-1">保存后将自动累加至当前已做题数，并写入当日做题日志。</p>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" id="pm-cancel" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">取消</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-xl shadow-sm transition active:scale-95">保存记录</button>
+          </div>
+        </form>
+
+        <!-- 该单元历史记录 -->
+        <div class="pt-3 border-t border-slate-100">
+          <h4 class="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1.5">
+            <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+            本单元刷题记录
+          </h4>
+          <div id="pm-history-list" class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+            <!-- 动态渲染 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗/抽屉 2：学习日志 -->
+  <div id="log-drawer" class="fixed inset-0 z-50 hidden justify-end bg-navy-950/60 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-lg h-full shadow-2xl flex flex-col fade-in">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-sky-400"></i>
+            学习日志
+          </h3>
+          <p class="text-xs text-slate-300 mt-0.5">按日期汇总学习、笔记、刷题与错题复习的所有动态</p>
+        </div>
+        <button id="log-close" class="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="log-content" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+        <!-- 动态渲染 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 完整考纲数据（保留英文原名）
+    // =========================================================================
+    const SYLLABUS = [
+      {
+        code: 'POF',
+        number: '081',
+        name: 'Principles of Flight',
+        label: 'POF',
+        color: '#0ea5e9',
+        topics: [
+          {
+            id: '081-01',
+            title: '081-01 - Subsonic Aerodynamics',
+            subtopics: [
+              { id: '081-01-01', title: '081-01-01 - Basics, laws and definitions' },
+              { id: '081-01-02', title: '081-01-02 - Two-dimensional airflow around an aerofoil' },
+              { id: '081-01-03', title: '081-01-03 - Coefficients' },
+              { id: '081-01-04', title: '081-01-04 - Three-dimensional airflow around an aeroplane' },
+              { id: '081-01-05', title: '081-01-05 - Total drag' },
+              { id: '081-01-06-07', title: '081-01-06-07 Ground effect' },
+              { id: '081-01-09', title: '081-01-09 - CLMAX augmentation' },
+              { id: '081-01-10-12', title: '081-01-10-12 Means to reduce the CL–CD ratio' },
+            ]
+          },
+          { id: '081-02', title: '081-02 - High Speed Aerodynamics', subtopics: [] },
+          {
+            id: '081-03',
+            title: '081-03 - Stall, Mach Tuck and Upset Prevention and Recovery',
+            subtopics: [
+              { id: '081-03-01', title: '081-03-01 - The stall' },
+              { id: '081-03-02-04', title: '081-03-02-04 Other' },
+            ]
+          },
+          { id: '081-04', title: '081-04 - Stability', subtopics: [] },
+          { id: '081-05', title: '081-05 - Control', subtopics: [] },
+          { id: '081-06', title: '081-06 - Limitations', subtopics: [] },
+          { id: '081-07', title: '081-07 - Propellers', subtopics: [] },
+          {
+            id: '081-08',
+            title: '081-08 - Flight Mechanics',
+            subtopics: [
+              { id: '081-08-01', title: '081-08-01 - Forces acting on an aeroplane' },
+              { id: '081-08-02-03', title: '081-08-02-03 Other' },
+            ]
+          },
+        ]
+      },
+      {
+        code: 'AGK',
+        number: '021',
+        name: 'Aircraft General Knowledge',
+        label: 'AGK',
+        color: '#2563eb',
+        topics: [
+          { id: '021-01', title: '021-01 - System Design, Loads, Stresses, Maintenance', subtopics: [] },
+          { id: '021-02', title: '021-02 - Airframe', subtopics: [] },
+          { id: '021-03', title: '021-03 - Hydraulics', subtopics: [] },
+          { id: '021-04', title: '021-04 - Landing Gear, Wheels, Tyres, Brakes', subtopics: [] },
+          { id: '021-05', title: '021-05 - Flight Controls', subtopics: [] },
+          { id: '021-06', title: '021-06 - Pneumatics – Pressurisation and Air Conditioning Systems', subtopics: [] },
+          { id: '021-07', title: '021-07 - Anti-icing and De-icing Systems', subtopics: [] },
+          { id: '021-08', title: '021-08 - Fuel System', subtopics: [] },
+          {
+            id: '021-09',
+            title: '021-09 - Electrics',
+            subtopics: [
+              { id: '021-09-01', title: '021-09-01 - General' },
+              { id: '021-09-02', title: '021-09-02 - Batteries' },
+              { id: '021-09-03', title: '021-09-03 - Generation' },
+              { id: '021-09-04', title: '021-09-04 - Distribution' },
+              { id: '021-09-05', title: '021-09-05 - Electrical motors' },
+            ]
+          },
+          {
+            id: '021-10',
+            title: '021-10 - Piston Engines',
+            subtopics: [
+              { id: '021-10-01', title: '021-10-01 - General' },
+              { id: '021-10-02', title: '021-10-02 - Fuel' },
+              { id: '021-10-03', title: '021-10-03 - Engine fuel pumps' },
+              { id: '021-10-04', title: '021-10-04 - Carburettor/injection system' },
+              { id: '021-10-05', title: '021-10-05 - Cooling systems' },
+              { id: '021-10-06', title: '021-10-06 - Lubrication systems' },
+              { id: '021-10-07', title: '021-10-07 - Ignition circuits' },
+              { id: '021-10-08', title: '021-10-08 - Mixture' },
+              { id: '021-10-09', title: '021-10-09 - Aeroplane: propellers' },
+              { id: '021-10-10', title: '021-10-10 - Performance and engine handling' },
+            ]
+          },
+          {
+            id: '021-11',
+            title: '021-11 - Turbine Engines',
+            subtopics: [
+              { id: '021-11-01', title: '021-11-01 - Basic principles' },
+              { id: '021-11-02', title: '021-11-02 - Main-engine components' },
+              { id: '021-11-03', title: '021-11-03 - Additional components and systems' },
+              { id: '021-11-04', title: '021-11-04 - Engine operation and monitoring' },
+              { id: '021-11-05', title: '021-11-05 - Performance aspects' },
+              { id: '021-11-06', title: '021-11-06 - Auxiliary power unit (APU)' },
+            ]
+          },
+          { id: '021-12', title: '021-12 - Protection and Detection Systems', subtopics: [] },
+          { id: '021-13', title: '021-13 - Oxygen Systems', subtopics: [] },
+        ]
+      },
+      {
+        code: 'Met',
+        number: '050',
+        name: 'Meteorology',
+        label: 'Met',
+        color: '#0d9488',
+        topics: [
+          {
+            id: '050-01',
+            title: '050-01 - The Atmosphere',
+            subtopics: [
+              { id: '050-01-01-05', title: '050-01-01-05 The Atmosphere' },
+              { id: '050-01-06', title: '050-01-06 Altimetry' },
+            ]
+          },
+          {
+            id: '050-02',
+            title: '050-02 - Wind',
+            subtopics: [
+              { id: '050-02-01-03', title: '050-02-01-03 Primary cause of wind' },
+              { id: '050-02-04-07', title: '050-02-04-07 Different types of winds' },
+            ]
+          },
+          { id: '050-03', title: '050-03 - Thermodynamics', subtopics: [] },
+          { id: '050-04', title: '050-04 - Clouds and Fog', subtopics: [] },
+          { id: '050-05', title: '050-05 - Precipitation', subtopics: [] },
+          { id: '050-06', title: '050-06 - Air Masses and Fronts', subtopics: [] },
+          { id: '050-07', title: '050-07 - Pressure Systems', subtopics: [] },
+          { id: '050-08', title: '050-08 - Climatology', subtopics: [] },
+          {
+            id: '050-09',
+            title: '050-09 - Flight Hazards',
+            subtopics: [
+              { id: '050-09-01', title: '050-09-01 Icing' },
+              { id: '050-09-02-09', title: '050-09-02-09 Others' },
+            ]
+          },
+          {
+            id: '050-10',
+            title: '050-10 - Meteorological Information',
+            subtopics: [
+              { id: '050-10-01-04', title: '050-10-01-04 Other than Weather charts' },
+              { id: '050-10-02', title: '050-10-02 - Weather charts' },
+            ]
+          },
+        ]
+      },
+      {
+        code: 'GNav',
+        number: '061',
+        name: 'General Navigation',
+        label: 'GNav',
+        color: '#6366f1',
+        topics: [
+          {
+            id: '061-01',
+            title: '061-01 - Basics of Navigation',
+            subtopics: [
+              { id: '061-01-01-02', title: '061-01-01-02 The Earth' },
+              { id: '061-01-03', title: '061-01-03 - Direction' },
+              { id: '061-01-04', title: '061-01-04 - Distance' },
+              { id: '061-01-05', title: '061-01-05 - Speed' },
+              { id: '061-01-06-07', title: '061-01-06-07 Triangle of velocities (TOV)' },
+              { id: '061-01-08', title: '061-01-08 - Navigation in climb and descent' },
+            ]
+          },
+          { id: '061-02', title: '061-02 - Visual Flight Rule (VFR) Navigation', subtopics: [] },
+          { id: '061-03', title: '061-03 - Great Circles and Rhumb Lines', subtopics: [] },
+          {
+            id: '061-04',
+            title: '061-04 - Charts',
+            subtopics: [
+              { id: '061-04-01-02', title: '061-04-01-02 - Projections' },
+              { id: '061-04-03', title: '061-04-03 - Practical use' },
+            ]
+          },
+          { id: '061-05', title: '061-05 - Time', subtopics: [] },
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. 状态管理与 localStorage 持久化
+    // =========================================================================
+    const STORAGE_KEY = 'atpl_study_tracker_v1';
+
+    const STATUS_META = {
+      not_started: { label: '未开始', next: 'in_progress', cls: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70' },
+      in_progress: { label: '进行中', next: 'completed', cls: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/80' },
+      completed:   { label: '已完成', next: 'not_started', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/80' },
+    };
+
+    function createDefaultUnitRecord() {
+      return {
+        study: 'not_started',      // not_started | in_progress | completed
+        notes: 'not_started',      // not_started | in_progress | completed
+        maxQuestions: 0,           // 最大题量
+        doneQuestions: 0,          // 已做题数
+        accuracy: '',              // 正确率 (%)，仅在 done >= max && max > 0 时解锁
+        highlighted: false,        // 是否星标高亮
+        wrongRounds: [
+          { status: 'not_started', accuracy: '' },
+          { status: 'not_started', accuracy: '' },
+          { status: 'not_started', accuracy: '' }
+        ],
+        logs: []                   // [{ id, date, added, totalAfter }]
+      };
+    }
+
+    function normalizeWrongRound(item) {
+      // 兼容旧版布尔值数据迁移
+      if (typeof item === 'boolean') {
+        return { status: item ? 'completed' : 'not_started', accuracy: '' };
+      }
+      if (item && typeof item === 'object') {
+        const validStatus = ['not_started', 'in_progress', 'completed'].includes(item.status)
+          ? item.status
+          : 'not_started';
+        return {
+          status: validStatus,
+          accuracy: item.accuracy !== undefined && item.accuracy !== null ? String(item.accuracy) : ''
+        };
+      }
+      return { status: 'not_started', accuracy: '' };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (e) {
+        console.warn('读取本地存储失败，使用默认状态', e);
+      }
+      return { records: {} };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('本地保存失败，存储空间可能已满', 'error');
+      }
+    }
+
+    function getUnitRecord(unitId) {
+      if (!appState.records[unitId]) {
+        appState.records[unitId] = createDefaultUnitRecord();
+      }
+      const r = appState.records[unitId];
+      // 兼容性补全与旧数据迁移
+      if (!Array.isArray(r.wrongRounds) || r.wrongRounds.length !== 3) {
+        r.wrongRounds = [
+          { status: 'not_started', accuracy: '' },
+          { status: 'not_started', accuracy: '' },
+          { status: 'not_started', accuracy: '' }
+        ];
+      } else {
+        r.wrongRounds = r.wrongRounds.map(normalizeWrongRound);
+      }
+      if (!Array.isArray(r.logs)) r.logs = [];
+      return r;
+    }
+
+    function addActivityLog(unitId, type, label, detail = '') {
+      const r = getUnitRecord(unitId);
+      r.logs.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        date: getTodayStr(),
+        type, // 'practice' | 'study' | 'notes' | 'wrong'
+        label,
+        detail
+      });
+    }
+
+    // =========================================================================
+    // 3. 运行时状态与通用工具函数
+    // =========================================================================
+    let appState = loadState();
+    let activeSubject = 'all';
+    let searchQuery = '';
+    let filterStudy = 'all';
+    const collapsedSubjects = new Set();
+    const collapsedTopics = new Set();
+    let pmUnitId = null;
+    let pmMode = 'add';
+
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colorCls = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-navy-900 text-white border border-sky-400/30';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg fade-in ${colorCls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    function findUnitMeta(unitId) {
+      for (const subj of SYLLABUS) {
+        for (const topic of subj.topics) {
+          if (topic.id === unitId) {
+            return { subjectCode: subj.code, subjectNumber: subj.number, title: topic.title };
+          }
+          if (Array.isArray(topic.subtopics)) {
+            for (const sub of topic.subtopics) {
+              if (sub.id === unitId) {
+                return { subjectCode: subj.code, subjectNumber: subj.number, title: sub.title };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 4. 聚合统计计算（按子科目 topics 统计学习与笔记，按叶子单元累加刷题）
+    // =========================================================================
+    function computeTopicSummary(topic) {
+      const subs = topic.subtopics || [];
+      let studyDone = 0;
+      let studyInProg = 0;
+      let notesDone = 0;
+      let notesInProg = 0;
+      let maxQ = 0;
+      let doneQ = 0;
+
+      subs.forEach(sub => {
+        const r = getUnitRecord(sub.id);
+        if (r.study === 'completed') studyDone++;
+        else if (r.study === 'in_progress') studyInProg++;
+
+        if (r.notes === 'completed') notesDone++;
+        else if (r.notes === 'in_progress') notesInProg++;
+
+        maxQ += Number(r.maxQuestions) || 0;
+        doneQ += Number(r.doneQuestions) || 0;
+      });
+
+      const total = subs.length;
+      const studyStatus =
+        studyDone === total && total > 0 ? 'completed' :
+        (studyDone > 0 || studyInProg > 0 ? 'in_progress' : 'not_started');
+      const notesStatus =
+        notesDone === total && total > 0 ? 'completed' :
+        (notesDone > 0 || notesInProg > 0 ? 'in_progress' : 'not_started');
+      const practicePct = maxQ > 0 ? Math.min(100, Math.round((doneQ / maxQ) * 100)) : 0;
+
+      return { total, studyDone, studyInProg, studyStatus, notesDone, notesInProg, notesStatus, maxQ, doneQ, practicePct };
+    }
+
+    function computeStats(subjectCode = 'all') {
+      let total = 0; // topics 数量
+      let studyDone = 0;
+      let studyInProg = 0;
+      let notesDone = 0;
+      let notesInProg = 0;
+      let maxQ = 0;
+      let doneQ = 0;
+      let accSum = 0;
+      let accCount = 0;
+
+      SYLLABUS.forEach(subj => {
+        if (subjectCode !== 'all' && subj.code !== subjectCode) return;
+
+        subj.topics.forEach(topic => {
+          total++;
+          const hasSub = topic.subtopics && topic.subtopics.length > 0;
+          if (hasSub) {
+            const summary = computeTopicSummary(topic);
+            if (summary.studyStatus === 'completed') studyDone++;
+            else if (summary.studyStatus === 'in_progress') studyInProg++;
+
+            if (summary.notesStatus === 'completed') notesDone++;
+            else if (summary.notesStatus === 'in_progress') notesInProg++;
+
+            topic.subtopics.forEach(sub => {
+              const r = getUnitRecord(sub.id);
+              const mq = Number(r.maxQuestions) || 0;
+              const dq = Number(r.doneQuestions) || 0;
+              maxQ += mq;
+              doneQ += dq;
+              if (mq > 0 && dq >= mq && r.accuracy !== '' && !isNaN(parseFloat(r.accuracy))) {
+                accSum += parseFloat(r.accuracy);
+                accCount++;
+              }
+            });
+          } else {
+            const r = getUnitRecord(topic.id);
+            if (r.study === 'completed') studyDone++;
+            else if (r.study === 'in_progress') studyInProg++;
+
+            if (r.notes === 'completed') notesDone++;
+            else if (r.notes === 'in_progress') notesInProg++;
+
+            const mq = Number(r.maxQuestions) || 0;
+            const dq = Number(r.doneQuestions) || 0;
+            maxQ += mq;
+            doneQ += dq;
+            if (mq > 0 && dq >= mq && r.accuracy !== '' && !isNaN(parseFloat(r.accuracy))) {
+              accSum += parseFloat(r.accuracy);
+              accCount++;
+            }
+          }
+        });
+      });
+
+      const studyPct = total > 0 ? Math.round((studyDone / total) * 100) : 0;
+      const notesPct = total > 0 ? Math.round((notesDone / total) * 100) : 0;
+      const practicePct = maxQ > 0 ? Math.min(100, Math.round((doneQ / maxQ) * 100)) : 0;
+      const avgAccuracy = accCount > 0 ? (accSum / accCount).toFixed(1) : null;
+
+      return { total, studyDone, studyInProg, studyPct, notesDone, notesInProg, notesPct, maxQ, doneQ, practicePct, avgAccuracy };
+    }
+
+    // =========================================================================
+    // 5. 渲染顶部 4 门科目独立统计卡片
+    // =========================================================================
+    function renderOverviewCards() {
+      const container = document.getElementById('overview-cards');
+      if (!container) return;
+
+      container.innerHTML = SYLLABUS.map(subj => {
+        const s = computeStats(subj.code);
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-col gap-3 hover:shadow-md transition">
+            <!-- 卡片头部 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${subj.color}"></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-extrabold text-navy-900">${escapeHtml(subj.label)}</span>
+                    <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(subj.number)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 truncate">${escapeHtml(subj.name)}</p>
+                </div>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-400 shrink-0">${s.total} topics</span>
+            </div>
+
+            <!-- 学习进度 -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-600">学习进度</span>
+                <span class="font-bold text-navy-900">${s.studyDone}/${s.total} <span class="text-sky-600">(${s.studyPct}%)</span>${s.studyInProg > 0 ? ` <span class="text-[10px] font-semibold text-amber-600">· ${s.studyInProg}进行中</span>` : ''}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width:${s.studyPct}%"></div>
+              </div>
+            </div>
+
+            <!-- 笔记进度 -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-600">笔记进度</span>
+                <span class="font-bold text-navy-900">${s.notesDone}/${s.total} <span class="text-emerald-600">(${s.notesPct}%)</span>${s.notesInProg > 0 ? ` <span class="text-[10px] font-semibold text-amber-600">· ${s.notesInProg}进行中</span>` : ''}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:${s.notesPct}%"></div>
+              </div>
+            </div>
+
+            <!-- 做题进度与平均正确率 -->
+            <div class="space-y-1 pt-1 border-t border-slate-100">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-600">做题进度</span>
+                <span class="font-bold text-navy-900">${s.doneQ}/${s.maxQ} <span class="text-indigo-600">(${s.practicePct}%)</span></span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:${s.practicePct}%"></div>
+              </div>
+              <div class="text-[11px] text-slate-500 flex items-center justify-between pt-0.5">
+                <span>刷题平均正确率</span>
+                <span class="font-bold ${s.avgAccuracy !== null ? 'text-emerald-700' : 'text-slate-400'}">${s.avgAccuracy !== null ? `${s.avgAccuracy}%` : '暂无'}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. 渲染科目切换标签页
+    // =========================================================================
+    function renderSubjectTabs() {
+      const container = document.getElementById('subject-tabs');
+      if (!container) return;
+
+      const tabs = [
+        { code: 'all', label: '全部科目' },
+        ...SYLLABUS.map(s => ({ code: s.code, label: `${s.label} ${s.number}` }))
+      ];
+
+      container.innerHTML = tabs.map(t => {
+        const isActive = activeSubject === t.code;
+        return `
+          <button
+            type="button"
+            data-tab="${t.code}"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold transition active:scale-95 ${
+              isActive
+                ? 'bg-navy-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+            }"
+          >
+            ${escapeHtml(t.label)}
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeSubject = btn.dataset.tab;
+          renderSubjectTabs();
+          renderSyllabus();
+          lucide.createIcons();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6.5 做题记录弹窗控制
+    // =========================================================================
+    function updatePmModeUI() {
+      const addBtn = document.getElementById('pm-mode-add');
+      const totalBtn = document.getElementById('pm-mode-total');
+      const label = document.getElementById('pm-count-label');
+      const helper = document.getElementById('pm-helper');
+
+      if (pmMode === 'add') {
+        addBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-navy-900 shadow-sm transition';
+        totalBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-navy-900 transition';
+        label.textContent = '本次新增题数';
+        helper.textContent = '保存后将自动累加至当前已做题数，并写入当日学习日志。';
+      } else {
+        totalBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-navy-900 shadow-sm transition';
+        addBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-navy-900 transition';
+        label.textContent = '修改累计总题数';
+        helper.textContent = '保存后将直接更新为该累计值，并把差值记录到学习日志。';
+      }
+    }
+
+    function openPracticeModal(unitId) {
+      pmUnitId = unitId;
+      pmMode = 'add';
+      const meta = findUnitMeta(unitId);
+      const r = getUnitRecord(unitId);
+      const mq = Number(r.maxQuestions) || 0;
+      const dq = Number(r.doneQuestions) || 0;
+      const pct = mq > 0 ? Math.min(100, Math.round((dq / mq) * 100)) : 0;
+
+      document.getElementById('pm-unit-name').textContent = meta ? meta.title : unitId;
+      document.getElementById('pm-current-stats').textContent = `${dq} / ${mq} (${pct}%)`;
+      document.getElementById('pm-date').value = getTodayStr();
+      document.getElementById('pm-count').value = '';
+      updatePmModeUI();
+
+      const historyList = document.getElementById('pm-history-list');
+      const practiceLogs = (r.logs || [])
+        .filter(l => l.type === 'practice' || (l.type === undefined && l.added !== undefined))
+        .slice()
+        .sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      if (practiceLogs.length === 0) {
+        historyList.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">暂无刷题记录</p>';
+      } else {
+        historyList.innerHTML = practiceLogs.map(l => `
+          <div class="flex items-center justify-between text-xs bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-500">${escapeHtml(l.date)}</span>
+            <span class="font-bold text-indigo-700">${l.added >= 0 ? '+' : ''}${l.added} 题</span>
+          </div>
+        `).join('');
+      }
+
+      const modal = document.getElementById('practice-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons({ nodes: [modal] });
+    }
+
+    function closePracticeModal() {
+      const modal = document.getElementById('practice-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pmUnitId = null;
+    }
+
+    // =========================================================================
+    // 7. 渲染单个学习单元行
+    // =========================================================================
+    function renderUnitRow(unit, isSubtopic = false) {
+      const r = getUnitRecord(unit.id);
+      const studyMeta = STATUS_META[r.study] || STATUS_META.not_started;
+      const notesMeta = STATUS_META[r.notes] || STATUS_META.not_started;
+
+      const mq = Number(r.maxQuestions) || 0;
+      const dq = Number(r.doneQuestions) || 0;
+      const pct = mq > 0 ? Math.min(100, Math.round((dq / mq) * 100)) : 0;
+      const isCompleteQ = mq > 0 && dq >= mq;
+      const isHighlighted = Boolean(r.highlighted);
+
+      return `
+        <div class="unit-row px-4 py-3 ${isSubtopic ? 'pl-8 sm:pl-11' : ''} ${isHighlighted ? 'bg-amber-50/70 hover:bg-amber-50 border-l-4 border-l-amber-400' : 'bg-white hover:bg-sky-50/40'} border-t border-slate-100 transition" data-unit-id="${unit.id}">
+          <div class="flex flex-col xl:flex-row xl:items-center gap-3">
+            <!-- 标题 -->
+            <div class="xl:w-[30%] min-w-0 flex items-start gap-2">
+              <button
+                type="button"
+                data-action="toggle-highlight"
+                data-id="${unit.id}"
+                class="mt-0.5 p-0.5 rounded-md transition active:scale-90 shrink-0 ${isHighlighted ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 hover:text-amber-400'}"
+                title="${isHighlighted ? '取消星标高亮' : '点击星标高亮'}"
+                aria-label="星标高亮"
+              >
+                <i data-lucide="star" class="w-4 h-4 ${isHighlighted ? 'fill-amber-400 stroke-amber-500' : ''}"></i>
+              </button>
+              <span class="mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${
+                r.study === 'completed' ? 'bg-emerald-500' : (r.study === 'in_progress' ? 'bg-amber-400' : 'bg-slate-300')
+              }"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-medium ${isHighlighted ? 'text-amber-950 font-semibold' : 'text-slate-800'} leading-snug break-words">${escapeHtml(unit.title)}</div>
+                ${isCompleteQ && r.accuracy !== '' ? `
+                  <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <i data-lucide="award" class="w-3 h-3"></i>
+                    正确率 ${escapeHtml(r.accuracy)}%
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- 追踪控件组 -->
+            <div class="xl:w-[70%] grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+              <!-- 学习 & 笔记状态 -->
+              <div class="md:col-span-4 flex flex-wrap items-center gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">学习</span>
+                  <button type="button" data-action="cycle-study" data-id="${unit.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition active:scale-95 ${studyMeta.cls}" title="点击切换状态">
+                    ${studyMeta.label}
+                  </button>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">笔记</span>
+                  <button type="button" data-action="cycle-notes" data-id="${unit.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition active:scale-95 ${notesMeta.cls}" title="点击切换状态">
+                    ${notesMeta.label}
+                  </button>
+                </div>
+              </div>
+
+              <!-- 刷题进度（最大题量 + 记录按钮 + 进度条 + 100%解锁正确率） -->
+              <div class="md:col-span-5 flex flex-col gap-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 text-xs text-slate-600">
+                    <span class="font-semibold text-navy-900">${dq}</span>
+                    <span class="text-slate-400">/</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      data-action="max-q"
+                      data-id="${unit.id}"
+                      value="${mq > 0 ? mq : ''}"
+                      placeholder="题量"
+                      title="设置最大题量"
+                      class="w-14 px-1.5 py-0.5 text-xs text-center font-semibold bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                    />
+                    <span class="text-[11px] font-bold ${isCompleteQ ? 'text-emerald-600' : 'text-sky-600'}">(${pct}%)</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-action="open-practice"
+                    data-id="${unit.id}"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 transition active:scale-95"
+                  >
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    记录今日做题
+                  </button>
+                </div>
+
+                <!-- 进度条 -->
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300 ${isCompleteQ ? 'bg-emerald-500' : 'bg-sky-500'}" style="width:${pct}%"></div>
+                </div>
+
+                <!-- 达 100% 时解锁正确率输入框 -->
+                ${isCompleteQ ? `
+                  <div class="flex items-center gap-1.5 mt-0.5 fade-in">
+                    <span class="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                      <i data-lucide="check-circle" class="w-3 h-3"></i>
+                      已刷满！输入正确率:
+                    </span>
+                    <div class="relative w-20">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        data-action="accuracy"
+                        data-id="${unit.id}"
+                        value="${escapeHtml(r.accuracy)}"
+                        placeholder="如 88.5"
+                        class="w-full pl-2 pr-5 py-0.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                      <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-emerald-600">%</span>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- 刷错题（三轮） -->
+              <div class="md:col-span-3 flex flex-col gap-1 md:items-end">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">刷错题 (三轮状态与正确率)</span>
+                <div class="flex flex-col gap-1 w-full md:w-auto">
+                  ${[0, 1, 2].map(idx => {
+                    const wr = r.wrongRounds[idx];
+                    const wMeta = STATUS_META[wr.status] || STATUS_META.not_started;
+                    const isDone = wr.status === 'completed';
+                    return `
+                      <div class="flex items-center justify-between md:justify-end gap-1.5">
+                        <span class="text-[11px] font-semibold text-slate-500 w-9 shrink-0">第${idx + 1}轮</span>
+                        <button
+                          type="button"
+                          data-action="cycle-wrong"
+                          data-id="${unit.id}"
+                          data-round="${idx}"
+                          class="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[11px] font-semibold border transition active:scale-95 min-w-[54px] ${wMeta.cls}"
+                          title="点击循环切换第${idx + 1}轮状态"
+                        >
+                          ${wMeta.label}
+                        </button>
+                        <div class="relative w-16 shrink-0">
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.1"
+                            data-action="wrong-accuracy"
+                            data-id="${unit.id}"
+                            data-round="${idx}"
+                            value="${escapeHtml(wr.accuracy)}"
+                            placeholder="正确率"
+                            title="第${idx + 1}轮错题正确率 (%)"
+                            class="w-full pl-1.5 pr-4 py-0.5 text-[11px] font-bold rounded-md border focus:outline-none focus:ring-2 transition ${
+                              isDone
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 focus:ring-emerald-500/30'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 focus:ring-sky-500/30'
+                            }"
+                          />
+                          <span class="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] font-bold ${isDone ? 'text-emerald-600' : 'text-slate-400'}">%</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. 渲染考纲层级列表
+    // =========================================================================
+    function renderSyllabus() {
+      const container = document.getElementById('syllabus-container');
+      const q = searchQuery.trim().toLowerCase();
+      let renderedSubjects = 0;
+
+      const htmlParts = SYLLABUS.map(subj => {
+        if (activeSubject !== 'all' && subj.code !== activeSubject) return '';
+
+        const topicHtmlParts = subj.topics.map(topic => {
+          const hasSub = topic.subtopics && topic.subtopics.length > 0;
+
+          if (hasSub) {
+            const matchedSubs = topic.subtopics.filter(sub => {
+              const r = getUnitRecord(sub.id);
+              const matchStatus = filterStudy === 'all' || r.study === filterStudy;
+              const matchSearch = !q || sub.title.toLowerCase().includes(q) || topic.title.toLowerCase().includes(q) || subj.code.toLowerCase().includes(q) || subj.number.includes(q);
+              return matchStatus && matchSearch;
+            });
+
+            if (matchedSubs.length === 0) return '';
+
+            const isTopicCollapsed = collapsedTopics.has(topic.id) && !q;
+            const summary = computeTopicSummary(topic);
+            const studyMeta = STATUS_META[summary.studyStatus] || STATUS_META.not_started;
+            const notesMeta = STATUS_META[summary.notesStatus] || STATUS_META.not_started;
+
+            return `
+              <div class="border-t border-slate-200/80">
+                <button type="button" data-toggle-topic="${topic.id}" class="w-full px-4 py-3 bg-slate-50/90 hover:bg-slate-100/80 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 text-left transition">
+                  <div class="xl:w-[36%] flex items-center gap-2 min-w-0">
+                    <i data-lucide="${isTopicCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${
+                      summary.studyStatus === 'completed' ? 'bg-emerald-500' : (summary.studyStatus === 'in_progress' ? 'bg-amber-400' : 'bg-slate-300')
+                    }"></span>
+                    <span class="text-sm font-semibold text-navy-900 truncate">${escapeHtml(topic.title)}</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-600 shrink-0">${summary.total} subtopic</span>
+                  </div>
+
+                  <div class="xl:w-[64%] flex flex-wrap items-center xl:justify-end gap-x-4 gap-y-2 pl-6 xl:pl-0 text-xs">
+                    <!-- 聚合学习状态 -->
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] text-slate-500 font-medium">学习</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${studyMeta.cls}">${studyMeta.label}</span>
+                      <span class="text-[11px] font-semibold text-slate-500">${summary.studyDone}/${summary.total}</span>
+                    </div>
+
+                    <!-- 聚合笔记状态 -->
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] text-slate-500 font-medium">笔记</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${notesMeta.cls}">${notesMeta.label}</span>
+                      <span class="text-[11px] font-semibold text-slate-500">${summary.notesDone}/${summary.total}</span>
+                    </div>
+
+                    <!-- 聚合题目进度 -->
+                    <div class="flex items-center gap-2 min-w-[160px]">
+                      <span class="text-[11px] text-slate-500 font-medium shrink-0">刷题</span>
+                      <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden min-w-[60px]">
+                        <div class="h-full rounded-full transition-all duration-300 ${summary.maxQ > 0 && summary.doneQ >= summary.maxQ ? 'bg-emerald-500' : 'bg-sky-500'}" style="width:${summary.practicePct}%"></div>
+                      </div>
+                      <span class="text-[11px] font-bold text-navy-900 shrink-0">${summary.doneQ}/${summary.maxQ} <span class="${summary.maxQ > 0 && summary.doneQ >= summary.maxQ ? 'text-emerald-600' : 'text-sky-600'}">(${summary.practicePct}%)</span></span>
+                    </div>
+                  </div>
+                </button>
+                <div class="${isTopicCollapsed ? 'hidden' : ''} border-l-2 border-sky-200/70 ml-4">
+                  ${matchedSubs.map(sub => renderUnitRow(sub, true)).join('')}
+                </div>
+              </div>
+            `;
+          } else {
+            const r = getUnitRecord(topic.id);
+            const matchStatus = filterStudy === 'all' || r.study === filterStudy;
+            const matchSearch = !q || topic.title.toLowerCase().includes(q) || subj.code.toLowerCase().includes(q) || subj.number.includes(q);
+            if (!matchStatus || !matchSearch) return '';
+            return renderUnitRow(topic, false);
+          }
+        }).filter(Boolean);
+
+        if (topicHtmlParts.length === 0) return '';
+        renderedSubjects++;
+
+        const s = computeStats(subj.code);
+        const isSubjCollapsed = collapsedSubjects.has(subj.code) && !q;
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+            <button type="button" data-toggle-subject="${subj.code}" class="w-full px-5 py-3.5 bg-gradient-to-r from-navy-900 to-navy-800 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-left hover:from-navy-800 hover:to-navy-700 transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="${isSubjCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">${subj.label} ${subj.number}</span>
+                <span class="text-sm sm:text-base font-bold truncate">${escapeHtml(subj.name)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-slate-200 pl-6 sm:pl-0">
+                <span>学习 <strong class="text-sky-300">${s.studyDone}/${s.total}</strong></span>
+                <span>笔记 <strong class="text-emerald-300">${s.notesDone}/${s.total}</strong></span>
+                <span>刷题 <strong class="text-white">${s.doneQ}/${s.maxQ}</strong> (${s.practicePct}%)</span>
+              </div>
+            </button>
+            <div class="${isSubjCollapsed ? 'hidden' : ''}">
+              ${topicHtmlParts.join('')}
+            </div>
+          </div>
+        `;
+      }).filter(Boolean);
+
+      if (renderedSubjects === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+            <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-600">未找到符合条件的考纲条目</p>
+            <p class="text-xs text-slate-400 mt-1">请尝试清空搜索关键词或切换学习状态筛选</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = htmlParts.join('');
+      }
+
+      bindSyllabusEvents();
+    }
+
+    function bindSyllabusEvents() {
+      const container = document.getElementById('syllabus-container');
+
+      container.querySelectorAll('[data-toggle-subject]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.dataset.toggleSubject;
+          if (collapsedSubjects.has(code)) collapsedSubjects.delete(code);
+          else collapsedSubjects.add(code);
+          renderSyllabus();
+          lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-toggle-topic]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleTopic;
+          if (collapsedTopics.has(id)) collapsedTopics.delete(id);
+          else collapsedTopics.add(id);
+          renderSyllabus();
+          lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-action="cycle-study"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getUnitRecord(btn.dataset.id);
+          const next = STATUS_META[r.study].next;
+          r.study = next;
+          addActivityLog(btn.dataset.id, 'study', `学习：${STATUS_META[next].label}`);
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="cycle-notes"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getUnitRecord(btn.dataset.id);
+          const next = STATUS_META[r.notes].next;
+          r.notes = next;
+          addActivityLog(btn.dataset.id, 'notes', `笔记：${STATUS_META[next].label}`);
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="cycle-notes"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getUnitRecord(btn.dataset.id);
+          r.notes = STATUS_META[r.notes].next;
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="max-q"]').forEach(input => {
+        input.addEventListener('change', () => {
+          const r = getUnitRecord(input.dataset.id);
+          const val = Math.max(0, parseInt(input.value, 10) || 0);
+          r.maxQuestions = val;
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="accuracy"]').forEach(input => {
+        input.addEventListener('change', () => {
+          const r = getUnitRecord(input.dataset.id);
+          let raw = input.value.trim();
+          if (raw === '') {
+            r.accuracy = '';
+          } else {
+            let num = parseFloat(raw);
+            if (isNaN(num)) num = 0;
+            num = Math.min(100, Math.max(0, num));
+            r.accuracy = Number(num.toFixed(1)).toString();
+          }
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="cycle-wrong"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getUnitRecord(btn.dataset.id);
+          const idx = Number(btn.dataset.round);
+          const cur = r.wrongRounds[idx].status;
+          const next = STATUS_META[cur].next;
+          r.wrongRounds[idx].status = next;
+          addActivityLog(btn.dataset.id, 'wrong', `错题第${idx + 1}轮：${STATUS_META[next].label}`);
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="wrong-accuracy"]').forEach(input => {
+        input.addEventListener('change', () => {
+          const r = getUnitRecord(input.dataset.id);
+          const idx = Number(input.dataset.round);
+          let raw = input.value.trim();
+          if (raw === '') {
+            r.wrongRounds[idx].accuracy = '';
+          } else {
+            let num = parseFloat(raw);
+            if (isNaN(num)) num = 0;
+            num = Math.min(100, Math.max(0, num));
+            r.wrongRounds[idx].accuracy = Number(num.toFixed(1)).toString();
+          }
+          saveState();
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-action="open-practice"]').forEach(btn => {
+        btn.addEventListener('click', () => openPracticeModal(btn.dataset.id));
+      });
+
+      container.querySelectorAll('[data-action="toggle-highlight"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getUnitRecord(btn.dataset.id);
+          r.highlighted = !r.highlighted;
+          saveState();
+          renderSyllabus();
+          lucide.createIcons();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 10. 学习日志抽屉
+    // =========================================================================
+    function openLogDrawer() {
+      const drawer = document.getElementById('log-drawer');
+      const content = document.getElementById('log-content');
+
+      // 按日期汇总所有单元的日志（兼容旧版纯做题日志）
+      const dateMap = {};
+      Object.entries(appState.records).forEach(([unitId, r]) => {
+        if (!Array.isArray(r.logs)) return;
+        const meta = findUnitMeta(unitId);
+        r.logs.forEach(log => {
+          if (!dateMap[log.date]) dateMap[log.date] = { practiceTotal: 0, count: 0, items: [] };
+          const isPractice = log.type === 'practice' || (log.type === undefined && log.added !== undefined);
+          if (isPractice) {
+            dateMap[log.date].practiceTotal += Number(log.added) || 0;
+          }
+          dateMap[log.date].count++;
+          dateMap[log.date].items.push({
+            id: log.id || 0,
+            subjectCode: meta ? meta.subjectCode : '',
+            title: meta ? meta.title : unitId,
+            type: isPractice ? 'practice' : (log.type || 'study'),
+            added: Number(log.added) || 0,
+            label: log.label || '',
+            detail: log.detail || ''
+          });
+        });
+      });
+
+      const dates = Object.keys(dateMap).sort((a, b) => b.localeCompare(a));
+
+      if (dates.length === 0) {
+        content.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center mt-6">
+            <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-600">还没有学习日志</p>
+            <p class="text-xs text-slate-400 mt-1">更新学习/笔记/错题状态，或点击「+ 记录今日做题」即可自动生成日志</p>
+          </div>
+        `;
+      } else {
+        const badgeStyles = {
+          study: 'bg-sky-50 text-sky-700 border-sky-200',
+          notes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          wrong: 'bg-amber-50 text-amber-700 border-amber-200',
+          practice: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+        };
+
+        content.innerHTML = dates.map(date => {
+          const day = dateMap[date];
+          const sortedItems = day.items.sort((a, b) => b.id - a.id);
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-navy-900 flex items-center gap-1.5">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-sky-500"></i>
+                  ${escapeHtml(date)}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-600">${day.count} 条记录</span>
+                  ${day.practiceTotal !== 0 ? `
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                      刷题 ${day.practiceTotal >= 0 ? '+' : ''}${day.practiceTotal} 题
+                    </span>
+                  ` : ''}
+                </div>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${sortedItems.map(item => `
+                  <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 flex items-center gap-2">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-navy-900 text-white shrink-0">${escapeHtml(item.subjectCode)}</span>
+                      <span class="text-slate-700 truncate">${escapeHtml(item.title)}</span>
+                    </div>
+                    ${item.type === 'practice'
+                      ? `<span class="font-bold shrink-0 px-2 py-0.5 rounded-md border ${badgeStyles.practice}">${item.added >= 0 ? '+' : ''}${item.added} 题</span>`
+                      : `<span class="font-semibold shrink-0 px-2 py-0.5 rounded-md border ${badgeStyles[item.type] || badgeStyles.study}">${escapeHtml(item.label)}</span>`
+                    }
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+      lucide.createIcons({ nodes: [drawer] });
+    }
+
+    function closeLogDrawer() {
+      const drawer = document.getElementById('log-drawer');
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 11. 导出 / 导入 JSON 备份
+    // =========================================================================
+    function exportBackup() {
+      const payload = {
+        app: 'ATPL 学习进度追踪器',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: appState
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `atpl-progress-backup-${getTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('已导出 JSON 备份文件');
+    }
+
+    function importBackup(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const nextState = parsed && parsed.data && parsed.data.records ? parsed.data : (parsed && parsed.records ? parsed : null);
+          if (!nextState) throw new Error('无效的备份格式');
+          appState = nextState;
+          saveState();
+          renderAll();
+          showToast('备份数据已成功导入恢复');
+        } catch (err) {
+          showToast('导入失败：文件格式不正确', 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // =========================================================================
+    // 12. 统一渲染与初始化
+    // =========================================================================
+    function renderAll() {
+      renderOverviewCards();
+      renderSubjectTabs();
+      renderSyllabus();
+      lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // 初始渲染
+      renderAll();
+
+      // 搜索与筛选
+      const searchInput = document.getElementById('search-input');
+      const clearBtn = document.getElementById('btn-clear-search');
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        clearBtn.classList.toggle('hidden', !searchQuery);
+        renderSyllabus();
+        lucide.createIcons();
+      });
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        clearBtn.classList.add('hidden');
+        renderSyllabus();
+        lucide.createIcons();
+      });
+
+      document.getElementById('filter-study').addEventListener('change', (e) => {
+        filterStudy = e.target.value;
+        renderSyllabus();
+        lucide.createIcons();
+      });
+
+      // 全部展开/折叠
+      document.getElementById('btn-expand-all').addEventListener('click', () => {
+        collapsedSubjects.clear();
+        collapsedTopics.clear();
+        renderSyllabus();
+        lucide.createIcons();
+      });
+      document.getElementById('btn-collapse-all').addEventListener('click', () => {
+        SYLLABUS.forEach(s => {
+          s.topics.forEach(t => {
+            if (t.subtopics && t.subtopics.length > 0) collapsedTopics.add(t.id);
+          });
+        });
+        renderSyllabus();
+        lucide.createIcons();
+      });
+
+      // 做题弹窗事件
+      document.getElementById('pm-close').addEventListener('click', closePracticeModal);
+      document.getElementById('pm-cancel').addEventListener('click', closePracticeModal);
+      document.getElementById('practice-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'practice-modal') closePracticeModal();
+      });
+      document.getElementById('pm-mode-add').addEventListener('click', () => {
+        pmMode = 'add';
+        updatePmModeUI();
+      });
+      document.getElementById('pm-mode-total').addEventListener('click', () => {
+        pmMode = 'total';
+        const r = getUnitRecord(pmUnitId);
+        document.getElementById('pm-count').value = r.doneQuestions || 0;
+        updatePmModeUI();
+      });
+      document.getElementById('pm-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!pmUnitId) return;
+        const r = getUnitRecord(pmUnitId);
+        const date = document.getElementById('pm-date').value || getTodayStr();
+        const val = Math.max(0, parseInt(document.getElementById('pm-count').value, 10) || 0);
+
+        const prevDone = Number(r.doneQuestions) || 0;
+        let nextDone = prevDone;
+        let delta = 0;
+
+        if (pmMode === 'add') {
+          delta = val;
+          nextDone = prevDone + val;
+        } else {
+          nextDone = val;
+          delta = nextDone - prevDone;
+        }
+
+        r.doneQuestions = nextDone;
+        if (delta !== 0) {
+          r.logs.push({
+            id: Date.now(),
+            date,
+            type: 'practice',
+            added: delta,
+            totalAfter: nextDone
+          });
+        }
+
+        saveState();
+        closePracticeModal();
+        renderAll();
+        showToast(delta >= 0 ? `已记录 ${delta} 道题` : `已修正累计题数为 ${nextDone}`);
+      });
+
+      // 日志抽屉事件
+      document.getElementById('btn-open-log').addEventListener('click', openLogDrawer);
+      document.getElementById('log-close').addEventListener('click', closeLogDrawer);
+      document.getElementById('log-drawer').addEventListener('click', (e) => {
+        if (e.target.id === 'log-drawer') closeLogDrawer();
+      });
+
+      // 导出 / 导入
+      document.getElementById('btn-export').addEventListener('click', exportBackup);
+      document.getElementById('input-import').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importBackup(file);
+        e.target.value = '';
+      });
+    });
+  </script>
+</body>
+</html>
