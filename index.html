@@ -1371,6 +1371,42 @@
     // =========================================================================
     // 6. 渲染科目切换标签页
     // =========================================================================
+    function isUnitInProgressByFilter(unitId, filterCode) {
+      const r = getUnitRecord(unitId);
+      if (filterCode === 'study_in_progress') {
+        return r.study === 'in_progress';
+      }
+      if (filterCode === 'notes_in_progress') {
+        return r.notes === 'in_progress';
+      }
+      if (filterCode === 'practice_in_progress') {
+        const mq = Number(r.maxQuestions) || 0;
+        const dq = Number(r.doneQuestions) || 0;
+        return dq > 0 && (mq === 0 || dq < mq);
+      }
+      if (filterCode === 'review_in_progress') {
+        return (r.reviewRounds || []).some(rnd => getRoundStatus(rnd) === 'in_progress');
+      }
+      return false;
+    }
+
+    function countUnitsByFilter(filterCode) {
+      let count = 0;
+      SYLLABUS.forEach(subj => {
+        subj.topics.forEach(topic => {
+          const hasSub = topic.subtopics && topic.subtopics.length > 0;
+          if (hasSub) {
+            topic.subtopics.forEach(sub => {
+              if (isUnitInProgressByFilter(sub.id, filterCode)) count++;
+            });
+          } else {
+            if (isUnitInProgressByFilter(topic.id, filterCode)) count++;
+          }
+        });
+      });
+      return count;
+    }
+
     function renderSubjectTabs() {
       const container = document.getElementById('subject-tabs');
       if (!container) return;
@@ -1382,21 +1418,38 @@
       const tabs = [
         { code: 'all', label: '全部科目', count: SYLLABUS.reduce((sum, s) => sum + s.topics.length, 0) },
         ...SYLLABUS.map(s => ({ code: s.code, label: `${s.label} ${s.number}`, count: s.topics.length, color: s.color })),
-        { code: 'todo', label: 'To do', count: todayTodoCount, isTodo: true }
+        { code: 'todo', label: 'To do', count: todayTodoCount, isTodo: true },
+        { code: 'study_in_progress', label: '学习进行中', count: countUnitsByFilter('study_in_progress'), isProgress: 'sky' },
+        { code: 'notes_in_progress', label: '笔记进行中', count: countUnitsByFilter('notes_in_progress'), isProgress: 'emerald' },
+        { code: 'practice_in_progress', label: '做题进行中', count: countUnitsByFilter('practice_in_progress'), isProgress: 'indigo' },
+        { code: 'review_in_progress', label: '复习进行中', count: countUnitsByFilter('review_in_progress'), isProgress: 'amber' }
       ];
+
+      const progressStyles = {
+        sky:     { active: 'bg-sky-600 text-white border-sky-600 shadow-sm',     idle: 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200',         badgeActive: 'bg-white/25 text-white', badgeIdle: 'bg-sky-200/70 text-sky-800' },
+        emerald: { active: 'bg-teal-600 text-white border-teal-600 shadow-sm',   idle: 'bg-teal-50 hover:bg-teal-100 text-teal-700 border-teal-200',     badgeActive: 'bg-white/25 text-white', badgeIdle: 'bg-teal-200/70 text-teal-800' },
+        indigo:  { active: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', idle: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200', badgeActive: 'bg-white/25 text-white', badgeIdle: 'bg-indigo-200/70 text-indigo-800' },
+        amber:   { active: 'bg-amber-600 text-white border-amber-600 shadow-sm', idle: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200',   badgeActive: 'bg-white/25 text-white', badgeIdle: 'bg-amber-200/70 text-amber-900' }
+      };
 
       container.innerHTML = tabs.map(t => {
         const isActive = activeSubject === t.code;
-        const btnCls = t.isTodo
-          ? (isActive
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200')
-          : (isActive
-              ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
-              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200');
-        const badgeCls = t.isTodo
-          ? (isActive ? 'bg-white/25 text-white' : 'bg-emerald-200/70 text-emerald-800')
-          : (isActive ? 'bg-sky-500/30 text-sky-100' : 'bg-slate-200/80 text-slate-500');
+        let btnCls, badgeCls;
+        if (t.isTodo) {
+          btnCls = isActive
+            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200';
+          badgeCls = isActive ? 'bg-white/25 text-white' : 'bg-emerald-200/70 text-emerald-800';
+        } else if (t.isProgress) {
+          const ps = progressStyles[t.isProgress];
+          btnCls = isActive ? ps.active : ps.idle;
+          badgeCls = isActive ? ps.badgeActive : ps.badgeIdle;
+        } else {
+          btnCls = isActive
+            ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
+          badgeCls = isActive ? 'bg-sky-500/30 text-sky-100' : 'bg-slate-200/80 text-slate-500';
+        }
 
         return `
           <button
@@ -1753,9 +1806,10 @@
       const container = document.getElementById('syllabus-container');
       let renderedSubjects = 0;
       const isTodoFilter = activeSubject === 'todo';
+      const isProgressFilter = ['study_in_progress', 'notes_in_progress', 'practice_in_progress', 'review_in_progress'].includes(activeSubject);
 
       const htmlParts = SYLLABUS.map(subj => {
-        if (!isTodoFilter && activeSubject !== 'all' && subj.code !== activeSubject) return '';
+        if (!isTodoFilter && !isProgressFilter && activeSubject !== 'all' && subj.code !== activeSubject) return '';
 
         const topicHtmlParts = subj.topics.map(topic => {
           const hasSub = topic.subtopics && topic.subtopics.length > 0;
@@ -1764,7 +1818,9 @@
             const topicMatchesTodo = getTodayTodoTypesForUnit(topic.id).size > 0;
             const matchedSubs = isTodoFilter
               ? (topicMatchesTodo ? topic.subtopics : topic.subtopics.filter(sub => getTodayTodoTypesForUnit(sub.id).size > 0))
-              : topic.subtopics;
+              : (isProgressFilter
+                  ? topic.subtopics.filter(sub => isUnitInProgressByFilter(sub.id, activeSubject))
+                  : topic.subtopics);
 
             if (matchedSubs.length === 0) return '';
 
@@ -1817,6 +1873,7 @@
             `;
           } else {
             if (isTodoFilter && getTodayTodoTypesForUnit(topic.id).size === 0) return '';
+            if (isProgressFilter && !isUnitInProgressByFilter(topic.id, activeSubject)) return '';
             return renderUnitRow(topic, false);
           }
         }).filter(Boolean);
@@ -1849,6 +1906,12 @@
       }).filter(Boolean);
 
       if (renderedSubjects === 0) {
+        const emptyFilterLabels = {
+          study_in_progress: '学习进行中',
+          notes_in_progress: '笔记进行中',
+          practice_in_progress: '做题进行中',
+          review_in_progress: '复习进行中'
+        };
         container.innerHTML = isTodoFilter
           ? `
             <div class="bg-white rounded-2xl border border-dashed border-emerald-300 p-12 text-center">
@@ -1857,13 +1920,21 @@
               <p class="text-xs text-slate-400 mt-1">点击右上角绿色「To do」按钮添加今日的 topic 或 subtopic</p>
             </div>
           `
-          : `
-            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-              <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
-              <p class="text-sm font-semibold text-slate-600">未找到符合条件的考纲条目</p>
-              <p class="text-xs text-slate-400 mt-1">请尝试切换其他科目</p>
-            </div>
-          `;
+          : (isProgressFilter
+              ? `
+                <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+                  <i data-lucide="clock" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                  <p class="text-sm font-semibold text-slate-600">当前没有「${emptyFilterLabels[activeSubject]}」的条目</p>
+                  <p class="text-xs text-slate-400 mt-1">仅展示状态为进行中的 topic / subtopic，不包含未开始或已完成项</p>
+                </div>
+              `
+              : `
+                <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+                  <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                  <p class="text-sm font-semibold text-slate-600">未找到符合条件的考纲条目</p>
+                  <p class="text-xs text-slate-400 mt-1">请尝试切换其他科目</p>
+                </div>
+              `);
       } else {
         container.innerHTML = htmlParts.join('');
       }
