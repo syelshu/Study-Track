@@ -1186,7 +1186,7 @@
     }
 
     function computeStats(subjectCode = 'all') {
-      let total = 0; // topics 数量
+      let total = 0; // 叶子单元数量（无 subtopic 的 topic + 所有 subtopic）
       let studyDone = 0;
       let studyInProg = 0;
       let notesDone = 0;
@@ -1209,19 +1209,18 @@
         if (subjectCode !== 'all' && subj.code !== subjectCode) return;
 
         subj.topics.forEach(topic => {
-          total++;
           const hasSub = topic.subtopics && topic.subtopics.length > 0;
           if (hasSub) {
-            const summary = computeTopicSummary(topic);
-            if (summary.studyStatus === 'completed') studyDone++;
-            else if (summary.studyStatus === 'in_progress') studyInProg++;
-
-            if (summary.notesStatus === 'completed') notesDone++;
-            else if (summary.notesStatus === 'in_progress') notesInProg++;
-
-            // 聚合该 topic 下各 subtopic 的刷题与复习情况（按每个 subtopic 单独计数）
+            // 聚合该 topic 下各 subtopic 的学习、笔记、刷题与复习情况（按每个 subtopic 单独计数）
             topic.subtopics.forEach(sub => {
+              total++;
               const r = getUnitRecord(sub.id);
+              if (r.study === 'completed') studyDone++;
+              else if (r.study === 'in_progress') studyInProg++;
+
+              if (r.notes === 'completed') notesDone++;
+              else if (r.notes === 'in_progress') notesInProg++;
+
               const mq = Number(r.maxQuestions) || 0;
               const dq = Number(r.doneQuestions) || 0;
               maxQ += mq;
@@ -1243,6 +1242,7 @@
               });
             });
           } else {
+            total++;
             const r = getUnitRecord(topic.id);
             if (r.study === 'completed') studyDone++;
             else if (r.study === 'in_progress') studyInProg++;
